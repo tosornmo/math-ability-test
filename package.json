@@ -2,23 +2,39 @@
   "name": "math-ability-test",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.9.0" },
   "scripts": {
+    "control": "node scripts/dev-menu.ts",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "db:migrate": "node --env-file=.env.local scripts/manage.ts migrate",
+    "questions:import": "node --env-file=.env.local scripts/manage.ts import",
+    "questions:complete": "node --env-file=.env.local scripts/complete-bank.ts",
+    "invite": "node --env-file=.env.local scripts/manage.ts invite"
   },
   "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
+    "csv-parse": "^6.1.0",
     "next": "16.5.3",
+    "postgres": "^4.3.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^20",
+    "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "eslint": "^10",
+    "eslint": "^9.39.5",
     "eslint-config-next": "16.5.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   }
 }

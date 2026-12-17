@@ -1,0 +1,49 @@
+[
+  {
+    "id": "demo-text",
+    "type": "text",
+    "category": "Demo · Regning",
+    "prompt": "Hva er 12 × 8?",
+    "correct": ["96"],
+    "explanation": "12 × 8 = 96."
+  },
+  {
+    "id": "demo-multiple",
+    "type": "multiple",
+    "category": "Demo · Tallforståelse",
+    "prompt": "Hvilke av tallene er primtall? Velg alle riktige alternativer.",
+    "options": [
+      { "id": "a", "label": "2" },
+      { "id": "b", "label": "9" },
+      { "id": "c", "label": "11" },
+      { "id": "d", "label": "15" },
+      { "id": "e", "label": "17" }
+    ],
+    "correct": ["a", "c", "e"]
+  },
+  {
+    "id": "demo-order",
+    "type": "order",
+    "category": "Demo · Brøk",
+    "prompt": "Sorter brøkene fra høyest til lavest.",
+    "options": [
+      { "id": "half", "label": "1/2" },
+      { "id": "quarter", "label": "1/4" },
+      { "id": "three-quarters", "label": "3/4" },
+      { "id": "third", "label": "1/3" }
+    ],
+    "correct": ["three-quarters", "half", "third", "quarter"]
+  },
+  {
+    "id": "demo-single",
+    "type": "single",
+    "category": "Demo · Prosent",
+    "prompt": "En vare koster 200 kr. Prisen settes ned med 25 %. Hva er den nye prisen?",
+    "options": [
+      { "id": "a", "label": "125 kr" },
+      { "id": "b", "label": "150 kr" },
+      { "id": "c", "label": "175 kr" }
+    ],
+    "correct": "b"
+  }
+]

@@ -1,0 +1,60 @@
+import type { ISql, TransactionSql } from "postgres";
+import { questionSchema } from "./questions.ts";
+import { questionFingerprint, selectUnseenQuestions, type QuestionCandidate, type QuestionIdentity } from "./question-selection.ts";
+
+const demoIds = ["demo-text", "demo-multiple", "demo-order", "demo-single"];
+
+function eligibleQuestions(sql: ISql) {
+  return sql`
+    SELECT q.* FROM questions q WHERE q.active
+      AND (NOT (q.id = ANY(${demoIds}::text[])) OR NOT EXISTS (
+        SELECT 1 FROM questions real WHERE real.active AND NOT (real.id = ANY(${demoIds}::text[]))
+      ))
+  `;
+}
+
+export async function questionBankStats(sql: ISql) {
+  const questions = await sql<QuestionIdentity[]>`
+    SELECT q.id, q.prompt, q.type, CASE WHEN q.type = 'order' THEN (
+      SELECT jsonb_agg(jsonb_build_object('label', o.label) ORDER BY o.position)
+      FROM question_options o WHERE o.question_id = q.id
+    ) END AS options
+    FROM (${eligibleQuestions(sql)}) AS q
+  `;
+  return {
+    count: new Set(questions.map(questionFingerprint)).size,
+    types: new Set(questions.map((question) => question.type)).size,
+  };
+}
+
+export async function selectQuestions(sql: TransactionSql, count: number, userId: string) {
+  const candidates = await sql<(QuestionCandidate & { data: unknown })[]>`
+    SELECT q.category_name, q.subcategory_name, q.type, q.provisional_level,
+    jsonb_strip_nulls(jsonb_build_object(
+      'id', q.id, 'prompt', q.prompt, 'type', q.type, 'category', q.category_name,
+      'explanation', q.explanation,
+      'options', CASE WHEN q.type <> 'text' THEN (
+        SELECT jsonb_agg(jsonb_build_object('id', o.id, 'label', o.label) ORDER BY o.position)
+        FROM question_options o WHERE o.question_id = q.id
+      ) END,
+      'correct', CASE q.type
+        WHEN 'text' THEN (SELECT jsonb_agg(a.answer ORDER BY a.position) FROM question_text_answers a WHERE a.question_id = q.id)
+        WHEN 'single' THEN (SELECT to_jsonb(o.id) FROM question_options o WHERE o.question_id = q.id AND o.is_correct)
+        WHEN 'multiple' THEN (SELECT jsonb_agg(o.id ORDER BY o.position) FROM question_options o WHERE o.question_id = q.id AND o.is_correct)
+        WHEN 'order' THEN (SELECT jsonb_agg(o.id ORDER BY o.correct_position) FROM question_options o WHERE o.question_id = q.id)
+      END
+    )) AS data FROM (${eligibleQuestions(sql)}) AS q ORDER BY random()
+  `;
+  const previous = await sql<{ question: unknown }[]>`
+    SELECT q.question FROM attempt_questions q JOIN attempts a ON a.id = q.attempt_id
+    WHERE a.user_id = ${userId} AND a.submitted_at IS NOT NULL
+    ORDER BY a.started_at, a.id, q.position
+  `;
+  return selectUnseenQuestions(
+    candidates.map((candidate) => ({ ...candidate, question: questionSchema.parse(candidate.data) })),
+    count,
+    previous.map((row) => questionSchema.parse(row.question)),
+  ).map(({ question, subcategory_name, provisional_level }) => ({
+    data: question, subcategory_name, provisional_level,
+  }));
+}
