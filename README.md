@@ -254,6 +254,22 @@ not modify grading, timing or the question bank. No mission data is sent to Open
 Production migration, content generation and deployment remain separate approved
 operations; do not enable the production key before migrating and preparing its cache.
 
+Submitted results also offer optional practice for the locally recommended topics.
+The pupil can choose a quick exercise, an everyday example, or explaining a step.
+Exercises use locally authored, parameterized templates, with progressively revealed
+hints and deterministic server-side answer checks. Existing generic AI topic tips may
+also be shown; no pupil answers or practice records are sent to OpenAI. Asking for a
+hint carries no penalty, and the exercise does not change the test score.
+
+Migrations 006–007 add private practice-attempt history. Each checked response records
+the topic, template variant, question, time and correctness, but not the answer text. The
+learner sees a count and up to five recent results for their selected topic; this is
+practice history, not a mastery claim. Test ownership and recommended topics are
+checked on each request. The explain mission invites an optional spoken or mental
+explanation; it is not assessed or recorded. Migrate the testing database with
+`npm run db:migrate` before trying the feature. Production migration and deployment
+require separate approval.
+
 This design deliberately avoids sending children's personal data or results
 to OpenAI. Removing identifiers alone is not a guarantee of anonymization.
 Do not extend the payload to include individual histories, raw answers, question

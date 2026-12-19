@@ -125,6 +125,19 @@ progress::-webkit-progress-value { background: var(--green); border-radius: 8px;
 .coach-quest .small { margin-top: 14px; }
 .quest-earned { background: #eff8ee; }
 .quest-badge { display: inline-block; padding: 6px 12px; border-radius: 20px; background: var(--lime); color: var(--ink); font-size: 13px; font-weight: 700; margin-bottom: 14px; }
+.practice-journey { margin-top: 24px; padding: 22px; background: #f7faef; border: 1px solid #d6e0bf; border-radius: 12px; }
+.practice-journey summary { cursor: pointer; font-weight: 600; }
+.practice-journey[open] summary { margin-bottom: 16px; }
+.practice-journey fieldset { border: 0; padding: 0; margin: 18px 0; min-width: 0; }
+.practice-journey legend { font-weight: 600; margin-bottom: 10px; }
+.practice-journey input[type=radio] { margin-top: 3px; }
+.practice-exercise { border-top: 1px solid var(--line); margin-top: 22px; padding-top: 22px; }
+.practice-prompt { white-space: pre-wrap; overflow-wrap: anywhere; }
+.practice-exercise form input:not([type=checkbox]):not([type=radio]):not([type=hidden]) { max-width: 240px; margin-bottom: 16px; }
+.practice-hint { margin: 14px 0; padding: 12px; background: #eef4e4; border-radius: 8px; }
+.practice-progress { margin-top: 20px; }
+.practice-progress p { margin-bottom: 8px; }
+.practice-progress ul { margin-top: 0; font-size: 14px; }
 .answer-review { max-width: 900px; margin: 0 auto 65px; }
 .review-list { display: grid; gap: 20px; margin-top: 20px; }
 .review-card { min-width: 0; }

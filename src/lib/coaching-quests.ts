@@ -9,6 +9,22 @@ export async function readCoachingQuest(sql: ISql, attemptId: string): Promise<C
   return row ? { skillId: coachingSkillIdSchema.parse(row.skill_id), completedAt: row.completed_at.toISOString() } : null;
 }
 
+export async function readAttemptCoachingPlan(sql: ISql, attemptId: string, submittedAt: Date, score: number) {
+  const rows = await sql<{
+    question: unknown; answer: unknown; is_correct: boolean | null; subcategory_name: string | null; provisional_level: number | null;
+  }[]>`
+    SELECT question, answer, is_correct, subcategory_name, provisional_level
+    FROM attempt_questions WHERE attempt_id = ${attemptId} ORDER BY position
+  `;
+  return buildCoachingPlan({
+    id: attemptId, submittedAt, score,
+    questions: rows.map((row) => ({
+      question: row.question, answer: row.answer, isCorrect: row.is_correct,
+      subcategory: row.subcategory_name, level: row.provisional_level,
+    })),
+  });
+}
+
 export async function completeCoachingQuest(sql: TransactionSql, userId: string, attemptId: string, skillId: string) {
   z.uuid().parse(attemptId);
   const selectedSkill = coachingSkillIdSchema.parse(skillId);
@@ -18,19 +34,7 @@ export async function completeCoachingQuest(sql: TransactionSql, userId: string,
   if (!attempt?.submitted_at) throw new Error("Minioppdraget krever at din egen prøve er levert.");
   const existing = await readCoachingQuest(sql, attemptId);
   if (existing) return existing;
-  const rows = await sql<{
-    question: unknown; answer: unknown; is_correct: boolean | null; subcategory_name: string | null; provisional_level: number | null;
-  }[]>`
-    SELECT question, answer, is_correct, subcategory_name, provisional_level
-    FROM attempt_questions WHERE attempt_id = ${attemptId} ORDER BY position
-  `;
-  const plan = buildCoachingPlan({
-    id: attemptId, submittedAt: attempt.submitted_at, score: z.number().int().parse(attempt.score),
-    questions: rows.map((row) => ({
-      question: row.question, answer: row.answer, isCorrect: row.is_correct,
-      subcategory: row.subcategory_name, level: row.provisional_level,
-    })),
-  });
+  const plan = await readAttemptCoachingPlan(sql, attemptId, attempt.submitted_at, z.number().int().parse(attempt.score));
   if (!plan.consistent || !plan.missionAreas.some((area) => area.skillId === selectedSkill)) {
     throw new Error("Velg et av øvetemaene fra denne prøven.");
   }

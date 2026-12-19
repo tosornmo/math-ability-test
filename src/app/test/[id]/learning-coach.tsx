@@ -5,6 +5,7 @@ import { db } from "../../../lib/db";
 import type { StatisticsAttempt } from "../../../lib/statistics";
 import { readCoachingQuest } from "../../../lib/coaching-quests";
 import { CoachingMiniQuest } from "./coaching-quest";
+import { PracticeJourney } from "./practice-journey";
 
 type Props = {
   plan: CoachingPlan;
@@ -50,11 +51,15 @@ export function CoachingCard({ plan, guidance, status, children }: Props) {
 export async function LearningCoach({ attempt }: { attempt: StatisticsAttempt }) {
   const plan = buildCoachingPlan(attempt);
   if (!plan.consistent || !plan.missionAreas.length) return <CoachingCard plan={plan} guidance={[]} status="ready" />;
-  if (!process.env.OPENAI_KEY) return <CoachingCard plan={plan} guidance={[]} status="not_configured" />;
-  const model = coachingModelSchema.parse(process.env.OPENAI_COACHING_MODEL ?? defaultCoachingModel);
-  const result = await readCoachingGuidance(db(), plan.focus.map((area) => area.skillId), model);
-  const completed = result.status === "unavailable" ? null : await readCoachingQuest(db(), attempt.id);
+  const result = process.env.OPENAI_KEY
+    ? await readCoachingGuidance(db(), plan.focus.map((area) => area.skillId),
+      coachingModelSchema.parse(process.env.OPENAI_COACHING_MODEL ?? defaultCoachingModel))
+    : { status: "not_configured" as const, guidance: [] };
+  const completed = result.status === "unavailable" || result.status === "not_configured"
+    ? null : await readCoachingQuest(db(), attempt.id);
   return <CoachingCard plan={plan} guidance={[...result.guidance]} status={result.status}>
-    {result.status !== "unavailable" && <CoachingMiniQuest attemptId={attempt.id} areas={plan.missionAreas} completed={completed} />}
+    <PracticeJourney attemptId={attempt.id} areas={plan.missionAreas} guidance={[...result.guidance]} />
+    {result.status !== "unavailable" && result.status !== "not_configured" &&
+      <CoachingMiniQuest attemptId={attempt.id} areas={plan.missionAreas} completed={completed} />}
   </CoachingCard>;
 }

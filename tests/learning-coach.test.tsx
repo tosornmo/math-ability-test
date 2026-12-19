@@ -5,8 +5,12 @@ import { buildCoachingPlan } from "../src/lib/coaching";
 import type { StatisticsAttempt } from "../src/lib/statistics";
 
 vi.mock("../src/app/test/coaching-actions", () => ({ finishCoachingQuest: vi.fn() }));
+vi.mock("../src/app/test/practice-actions", () => ({
+  beginPractice: vi.fn(), revealPracticeHint: vi.fn(), submitPracticeAnswer: vi.fn(),
+}));
 import { CoachingCard } from "../src/app/test/[id]/learning-coach";
 import { CoachingMiniQuest } from "../src/app/test/[id]/coaching-quest";
+import { PracticeJourney } from "../src/app/test/[id]/practice-journey";
 
 const attempt: StatisticsAttempt = {
   id: "attempt", score: 0, submittedAt: new Date("2026-01-01"),
@@ -74,4 +78,18 @@ it("renders a persisted effort badge without implying verified mastery or score 
   expect(html).toContain("egenrapportert innsats");
   expect(html).toContain("ikke en ny retting eller ekstra poeng");
   expect(html).not.toContain("<button");
+});
+
+it("offers an optional practice journey with topic and mission choices without exposing an answer", () => {
+  const html = renderToStaticMarkup(createElement(PracticeJourney, {
+    attemptId: attempt.id, areas: plan.focus, guidance: [{ skillId: "arithmetic",
+      tip: "Del opp tallene i mindre deler.", practice: "Forklar ett regnesteg." }],
+  }));
+  expect(html).toContain('<details class="practice-journey">');
+  expect(html).toContain("En rask oppgave");
+  expect(html).toContain("Et eksempel fra hverdagen");
+  expect(html).toContain("Forklar et steg");
+  expect(html).toContain("KI-generert tematips");
+  expect(html).toContain("Hint er alltid lov");
+  expect(html).not.toContain("Din øveoppgave");
 });
