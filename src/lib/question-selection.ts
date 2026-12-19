@@ -1,3 +1,5 @@
+import type { QuestionChartData } from "./question-chart.ts";
+
 export type QuestionCandidate = {
   category_name: string;
   subcategory_name: string | null;
@@ -9,7 +11,8 @@ export type QuestionIdentity = {
   id: string;
   prompt: string;
   type: string;
-  options?: { label: string }[] | null;
+  chart?: QuestionChartData | null;
+  options?: { label: string; chart?: QuestionChartData }[] | null;
 };
 
 function normalizeText(text: string) {
@@ -17,16 +20,24 @@ function normalizeText(text: string) {
 }
 
 export function questionFingerprint(question: QuestionIdentity) {
+  const charts = [
+    question.chart ?? null,
+    ...(question.options ?? []).filter((option) => option.chart).map((option) => option.chart),
+  ];
+  const chartIdentity = charts.some(Boolean) ? charts : [];
   if (question.type === "order") {
     if (!question.options || question.options.length < 2) {
       throw new Error(`Sorting question ${question.id} is missing options.`);
     }
-    return JSON.stringify([normalizeText(question.prompt), question.options.map((option) => normalizeText(option.label)).sort()]);
+    return JSON.stringify([normalizeText(question.prompt), question.options.map((option) => normalizeText(option.label)).sort(), ...chartIdentity]);
   }
-  return JSON.stringify([normalizeText(question.prompt), null]);
+  return JSON.stringify([normalizeText(question.prompt), null, ...chartIdentity]);
 }
 
-function targets<K>(items: readonly QuestionCandidate[], count: number, key: (item: QuestionCandidate) => K) {
+function targets<K>(
+  items: readonly QuestionCandidate[], count: number, key: (item: QuestionCandidate) => K,
+  weight: (key: K) => number = () => 1,
+) {
   const capacity = new Map<K, number>();
   const result = new Map<K, number>();
   for (const item of items) {
@@ -38,13 +49,14 @@ function targets<K>(items: readonly QuestionCandidate[], count: number, key: (it
     let best: K | undefined;
     let minimum = Infinity;
     for (const [value, assigned] of result) {
-      if (assigned < minimum && assigned < capacity.get(value)!) {
+      const priority = (assigned + 1) / weight(value);
+      if (priority < minimum && assigned < capacity.get(value)!) {
         best = value;
-        minimum = assigned;
+        minimum = priority;
       }
     }
     if (best === undefined) throw new Error("Cannot allocate question selection targets.");
-    result.set(best, minimum + 1);
+    result.set(best, result.get(best)! + 1);
   }
   return result;
 }
@@ -59,7 +71,9 @@ export function balanceQuestions<T extends QuestionCandidate>(
   }
   let requiredLeft = required.size;
   const categoryTargets = targets(remaining, count, (item) => item.category_name);
-  const typeTargets = targets(remaining, count, (item) => item.type);
+  const otherTypes = new Set(remaining.filter((item) => item.type !== "order").map((item) => item.type)).size;
+  const typeTargets = targets(remaining, count, (item) => item.type,
+    (type) => type === "order" && otherTypes ? otherTypes / 4 : 1);
   const levelTargets = targets(remaining, count, (item) => item.provisional_level);
   const categories = new Map<string, number>();
   const types = new Map<string, number>();
@@ -99,8 +113,11 @@ export function balanceQuestions<T extends QuestionCandidate>(
     [...categoryTargets].every(([key, target]) => (categories.get(key) ?? 0) === target) &&
     [...typeTargets].every(([key, target]) => (types.get(key) ?? 0) === target) &&
     [...levelTargets].every(([key, target]) => (levels.get(key) ?? 0) === target);
-  const delta = <K>(counts: Map<K, number>, oldKey: K, newKey: K) =>
-    oldKey === newKey ? 0 : 2 * ((counts.get(newKey) ?? 0) - (counts.get(oldKey) ?? 0) + 1);
+  const delta = <K>(counts: Map<K, number>, oldKey: K, newKey: K, quotas?: Map<K, number>) =>
+    oldKey === newKey ? 0 : 2 * (
+      (counts.get(newKey) ?? 0) - (quotas?.get(newKey) ?? 0) -
+      ((counts.get(oldKey) ?? 0) - (quotas?.get(oldKey) ?? 0)) + 1
+    );
   const move = <K>(counts: Map<K, number>, oldKey: K, newKey: K) => {
     counts.set(oldKey, (counts.get(oldKey) ?? 0) - 1);
     counts.set(newKey, (counts.get(newKey) ?? 0) + 1);
@@ -126,7 +143,8 @@ export function balanceQuestions<T extends QuestionCandidate>(
       for (const j of remainingGroups) {
         const next = remaining[j];
         const change = delta(categories, old.category_name, next.category_name) +
-          delta(types, old.type, next.type) + delta(levels, old.provisional_level, next.provisional_level);
+          delta(types, old.type, next.type, typeTargets.has("order") ? typeTargets : undefined) +
+          delta(levels, old.provisional_level, next.provisional_level);
         if (change < bestDelta) {
           bestDelta = change;
           selectedIndex = i;

@@ -1,8 +1,10 @@
 import { z } from "zod";
+import { chartSchema } from "./question-chart.ts";
 
 const optionSchema = z.object({
   id: z.string().min(1).max(100),
   label: z.string().min(1).max(2000),
+  chart: chartSchema.optional(),
 }).strict();
 
 const base = {
@@ -10,6 +12,7 @@ const base = {
   prompt: z.string().min(1).max(10000),
   category: z.string().min(1).max(100),
   explanation: z.string().max(10000).optional(),
+  chart: chartSchema.optional(),
 };
 
 export const questionSchema = z.discriminatedUnion("type", [

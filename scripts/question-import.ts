@@ -3,11 +3,12 @@ import type { TransactionSql } from "postgres";
 import { z } from "zod";
 import { bankSchema, questionSchema, type Question } from "../src/lib/questions.ts";
 
-type Entry = {
+export type Entry = {
   id: string;
   category: string;
   subcategory: string | null;
   level: number | null;
+  sourceQuestionId?: string;
 } & ({ question: Question; sourceAnswerIndex?: never } | {
   question: { id: string; type: "single"; prompt: string; category: string };
   sourceAnswerIndex: number;
@@ -107,6 +108,8 @@ export async function importQuestions(tx: TransactionSql, entries: Entry[]) {
       active = CASE WHEN excluded.requires_options THEN false ELSE questions.active END, updated_at = now()`;
 
   await tx`DELETE FROM question_options WHERE question_id = ANY(${ids}::text[])`;
+  await tx`DELETE FROM question_charts WHERE question_id = ANY(${ids}::text[])`;
+  await tx`DELETE FROM question_graph_sources WHERE question_id = ANY(${ids}::text[])`;
   await tx`DELETE FROM question_text_answers WHERE question_id = ANY(${ids}::text[])`;
   await tx`DELETE FROM question_pending_choice_keys WHERE question_id = ANY(${ids}::text[])`;
   const options: { question_id: string; id: string; label: string; position: number; is_correct: boolean; correct_position: number | null }[] = [];
@@ -124,7 +127,7 @@ export async function importQuestions(tx: TransactionSql, entries: Entry[]) {
       question.options.forEach((option, position) => {
         const isCorrect = question.type === "single" ? question.correct === option.id
           : question.type === "multiple" ? question.correct.includes(option.id) : false;
-        options.push({ question_id: entry.id, ...option, position, is_correct: isCorrect,
+        options.push({ question_id: entry.id, id: option.id, label: option.label, position, is_correct: isCorrect,
           correct_position: question.type === "order" ? question.correct.indexOf(option.id) : null });
       });
     }
@@ -132,4 +135,29 @@ export async function importQuestions(tx: TransactionSql, entries: Entry[]) {
   if (options.length) await tx`INSERT INTO question_options ${tx(options, "question_id", "id", "label", "position", "is_correct", "correct_position")}`;
   if (answers.length) await tx`INSERT INTO question_text_answers ${tx(answers, "question_id", "position", "answer")}`;
   if (pending.length) await tx`INSERT INTO question_pending_choice_keys ${tx(pending, "question_id", "source_answer_index")}`;
+  for (const entry of entries) {
+    const question = entry.question;
+    const charts = [
+      ...("chart" in question && question.chart ? [{ optionId: null, chart: question.chart }] : []),
+      ...("options" in question ? question.options.flatMap((option) =>
+        option.chart ? [{ optionId: option.id, chart: option.chart }] : []) : []),
+    ];
+    for (const { optionId, chart } of charts) {
+      const [row] = await tx<{ id: string }[]>`
+        INSERT INTO question_charts (question_id, option_id, kind, title, unit)
+        VALUES (${entry.id}, ${optionId}, ${chart.kind}, ${chart.title}, ${chart.unit}) RETURNING id
+      `;
+      const categories = chart.categories.map((label, position) => ({ chart_id: row.id, position, label }));
+      const series = chart.series.map(({ name }, position) => ({ chart_id: row.id, position, name }));
+      const values = chart.series.flatMap((series, seriesPosition) => series.values.map((value, categoryPosition) => ({
+        chart_id: row.id, series_position: seriesPosition, category_position: categoryPosition, value,
+      })));
+      await tx`INSERT INTO question_chart_categories ${tx(categories, "chart_id", "position", "label")}`;
+      await tx`INSERT INTO question_chart_series ${tx(series, "chart_id", "position", "name")}`;
+      await tx`INSERT INTO question_chart_values ${tx(values, "chart_id", "series_position", "category_position", "value")}`;
+    }
+    if (entry.sourceQuestionId) {
+      await tx`INSERT INTO question_graph_sources (question_id, source_question_id) VALUES (${entry.id}, ${entry.sourceQuestionId})`;
+    }
+  }
 }

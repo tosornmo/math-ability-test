@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import type { Answer, PublicQuestion } from "@/lib/questions";
 import { saveAnswer, submitTest } from "../actions";
 import { SortAnswer } from "./sort-answer";
+import { QuestionChart } from "./question-chart";
 
 type Item = { position: number; question: PublicQuestion; answer: Answer | null };
 const labels = { text: "Skriv svaret", multiple: "Velg alle riktige", single: "Velg ett alternativ", order: "Sorter alternativene" };
@@ -115,10 +116,11 @@ export function TestRunner({ id, expiresAt, items }: { id: string; expiresAt: st
       <section className="card question-card">
         <div className="question-meta"><span className="eyebrow">OPPGAVE {index + 1} / {items.length}</span><span className="badge">{question.category}</span></div>
         <h2>{question.prompt}</h2><p className="muted">{labels[question.type]}</p>
+        {question.chart && <QuestionChart chart={question.chart} />}
         <fieldset disabled={disabled} className="answer-fieldset"><legend className="sr-only">{question.prompt}</legend>
           {question.type === "text" && <label>Ditt svar<input value={typeof answer === "string" ? answer : ""} maxLength={2000} autoComplete="off" onChange={(event) => update(index, event.target.value)} placeholder="Skriv svaret her" /></label>}
-          {question.type === "single" && <div className="options">{question.options.map((option) => <label className={`option ${answer === option.id ? "selected" : ""}`} key={option.id}><input type="radio" name={`question-${index}`} checked={answer === option.id} onChange={() => update(index, option.id)} /><span>{option.label}</span></label>)}</div>}
-          {question.type === "multiple" && <div className="options">{question.options.map((option) => <label className={`option ${selected.includes(option.id) ? "selected" : ""}`} key={option.id}><input type="checkbox" checked={selected.includes(option.id)} onChange={(event) => update(index, event.target.checked ? [...selected, option.id] : selected.filter((value) => value !== option.id))} /><span>{option.label}</span></label>)}</div>}
+          {question.type === "single" && <div className="options">{question.options.map((option) => <label className={`option ${answer === option.id ? "selected" : ""}`} key={option.id}><input type="radio" name={`question-${index}`} checked={answer === option.id} onChange={() => update(index, option.id)} /><span className="option-content">{option.label}{option.chart && <QuestionChart chart={option.chart} />}</span></label>)}</div>}
+          {question.type === "multiple" && <div className="options">{question.options.map((option) => <label className={`option ${selected.includes(option.id) ? "selected" : ""}`} key={option.id}><input type="checkbox" checked={selected.includes(option.id)} onChange={(event) => update(index, event.target.checked ? [...selected, option.id] : selected.filter((value) => value !== option.id))} /><span className="option-content">{option.label}{option.chart && <QuestionChart chart={option.chart} />}</span></label>)}</div>}
           {question.type === "order" && <SortAnswer key={index} options={question.options} value={selected} onChange={(value) => update(index, value)} disabled={disabled} />}
         </fieldset>
         <div className="question-footer"><button className="secondary" disabled={!index} onClick={() => setIndex(index - 1)}>← Forrige</button>

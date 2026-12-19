@@ -15,10 +15,12 @@ function eligibleQuestions(sql: ISql) {
 
 export async function questionBankStats(sql: ISql) {
   const questions = await sql<QuestionIdentity[]>`
-    SELECT q.id, q.prompt, q.type, CASE WHEN q.type = 'order' THEN (
-      SELECT jsonb_agg(jsonb_build_object('label', o.label) ORDER BY o.position)
+    SELECT q.id, q.prompt, q.type,
+    (SELECT data FROM question_chart_data WHERE question_id = q.id AND option_id IS NULL) AS chart,
+    (SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object('label', o.label,
+      'chart', (SELECT data FROM question_chart_data WHERE question_id = q.id AND option_id = o.id))) ORDER BY o.position)
       FROM question_options o WHERE o.question_id = q.id
-    ) END AS options
+    ) AS options
     FROM (${eligibleQuestions(sql)}) AS q
   `;
   return {
@@ -33,8 +35,10 @@ export async function selectQuestions(sql: TransactionSql, count: number, userId
     jsonb_strip_nulls(jsonb_build_object(
       'id', q.id, 'prompt', q.prompt, 'type', q.type, 'category', q.category_name,
       'explanation', q.explanation,
+      'chart', (SELECT data FROM question_chart_data WHERE question_id = q.id AND option_id IS NULL),
       'options', CASE WHEN q.type <> 'text' THEN (
-        SELECT jsonb_agg(jsonb_build_object('id', o.id, 'label', o.label) ORDER BY o.position)
+        SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', o.id, 'label', o.label,
+          'chart', (SELECT data FROM question_chart_data WHERE question_id = q.id AND option_id = o.id))) ORDER BY o.position)
         FROM question_options o WHERE o.question_id = q.id
       ) END,
       'correct', CASE q.type

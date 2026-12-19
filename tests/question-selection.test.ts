@@ -35,7 +35,8 @@ describe("balanced question selection", () => {
       expect(selected).toHaveLength(20);
       expect(new Set(selected.map((item) => item.id)).size).toBe(20);
       expect(counts(selected.map((item) => item.category_name))).toEqual([6, 7, 7]);
-      expect(counts(selected.map((item) => item.type))).toEqual([6, 7, 7]);
+      expect(counts(selected.map((item) => item.type))).toEqual([4, 8, 8]);
+      expect(selected.filter((item) => item.type === "order")).toHaveLength(4);
       expect(counts(selected.map((item) => item.provisional_level))).toEqual([4, 4, 4, 4, 4]);
     }
   });
@@ -52,6 +53,21 @@ describe("balanced question selection", () => {
     expect(new Set(selected.map((item) => item.id)).size).toBe(4);
     expect(balanceQuestions(bank, 20)).toHaveLength(6);
     expect(balanceQuestions([], 20)).toEqual([]);
+  });
+
+  it("keeps sorting at one fifth for different test lengths and fills non-sorting shortages", () => {
+    const bank = ["order", "single", "text", "multiple"].flatMap((type) =>
+      Array.from({ length: 40 }, (_, i) => ({
+        id: `${type}-${i}`, category_name: "a", subcategory_name: null, provisional_level: 1, type,
+      })));
+    for (const count of [5, 10, 20, 30]) {
+      expect(balanceQuestions(bank, count).filter((item) => item.type === "order")).toHaveLength(count / 5);
+    }
+    const scarce = bank.filter((item) => item.type === "order" || item.id === "single-0");
+    const selected = balanceQuestions(scarce, 20);
+    expect(selected).toHaveLength(20);
+    expect(selected.some((item) => item.type === "single")).toBe(true);
+    expect(new Set(selected.map((item) => item.id)).size).toBe(20);
   });
 
   it("fills the requested test when dimension quotas conflict", () => {
