@@ -100,6 +100,24 @@ progress::-webkit-progress-value { background: var(--green); border-radius: 8px;
 .result { max-width: 650px; margin: 65px auto; text-align: center; padding: 50px; }
 .result .button { margin-top: 28px; }
 .result-actions { justify-content: center; }
+.answer-review { max-width: 900px; margin: 0 auto 65px; }
+.review-list { display: grid; gap: 20px; margin-top: 20px; }
+.review-card { min-width: 0; }
+.review-card h3, .review-explanation, .review-text-answer { white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-status { font-size: 13px; font-weight: 700; padding: 4px 12px; border-radius: 20px; }
+.review-answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+.review-answers-single { grid-template-columns: minmax(0, 1fr); }
+.review-answer { min-width: 0; padding: 18px; border: 1px solid; border-radius: 10px; }
+.review-answer h4 { margin: 0 0 10px; font-size: 14px; }
+.review-answer p { margin-bottom: 0; }
+.review-incorrect { color: #962e27; background: #fff0ee; border-color: #e6b3ae; }
+.review-correct { color: #1d5b38; background: #eff8ee; border-color: #b5d3b6; }
+.review-values { margin: 0; padding-left: 24px; overflow-wrap: anywhere; }
+.review-values li + li { margin-top: 8px; }
+.review-values .question-chart { color: var(--ink); }
+.review-explanation { margin: 20px 0 0; font-size: 14px; }
+.review-correct-details { margin-top: 28px; }
+.review-correct-details summary { cursor: pointer; font-weight: 600; padding: 12px 0; }
 .stats-heading { margin: 55px 0 30px; }
 .stats-heading h1 { margin-bottom: 12px; }
 .stats-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
@@ -157,6 +175,7 @@ progress::-webkit-progress-value { background: var(--green); border-radius: 8px;
   .question-footer { flex-wrap: wrap; }
   .question-footer > span { width: 100%; order: 3; text-align: center; }
   .result { padding: 30px; }
+  .review-answers { grid-template-columns: minmax(0, 1fr); }
   .stats-summary, .stats-grid { grid-template-columns: 1fr; }
   .stats-history li { grid-template-columns: 1fr auto; }
   .stats-history progress { grid-column: 1 / -1; grid-row: 2; }

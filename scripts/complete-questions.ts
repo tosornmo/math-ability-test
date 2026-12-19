@@ -5,7 +5,7 @@ type Entry = ReturnType<typeof parseCsv>[number];
 
 type Solution = { answer: number; distractors: number[] };
 
-function solve(prompt: string): Solution {
+export function solveNumericQuestion(prompt: string): Solution {
   let match: RegExpMatchArray | null;
   if ((match = prompt.match(/^En butikk pakker (\d+) esker med (\d+) blyanter i hver\. Hvor mange blyanter er det til sammen\?$/))) {
     const [, a, b] = match.map(Number);
@@ -101,7 +101,7 @@ export function auditAndComplete(entries: Entry[]) {
       order++;
       continue;
     }
-    const solution = solve(q.prompt);
+    const solution = solveNumericQuestion(q.prompt);
     if (q.type === "text") {
       if (q.correct.length !== 1 || Number(q.correct[0].replace(",", ".")) !== solution.answer) {
         throw new Error(`Incorrect numeric key for ${q.id}: expected ${label(solution.answer)}, got ${q.correct.join(", ")}`);

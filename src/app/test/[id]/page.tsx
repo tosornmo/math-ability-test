@@ -4,8 +4,9 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { finalizeAttempt } from "@/lib/attempts";
-import { publicQuestion, questionSchema, type Answer } from "@/lib/questions";
+import { answerSchema, publicQuestion, questionSchema, type Answer } from "@/lib/questions";
 import { TestRunner } from "./test-runner";
+import { AnswerReview } from "./answer-review";
 
 export const instant = false;
 
@@ -21,8 +22,8 @@ export default async function TestPage({ params }: { params: Promise<{ id: strin
     await finalizeAttempt(id, user.id);
     redirect(`/test/${id}`);
   }
-  const rows = await db()<{ position: number; question: unknown; answer: Answer | null }[]>`
-    SELECT position, question, answer FROM attempt_questions WHERE attempt_id = ${id} ORDER BY position
+  const rows = await db()<{ position: number; question: unknown; answer: Answer | null; is_correct: boolean | null }[]>`
+    SELECT position, question, answer, is_correct FROM attempt_questions WHERE attempt_id = ${id} ORDER BY position
   `;
   if (attempt.submitted_at) return <main className="container">
     <header className="topbar"><Link href="/" className="brand">M / MATTEPRØVEN</Link><Link href="/">Til oversikten →</Link></header>
@@ -32,6 +33,10 @@ export default async function TestPage({ params }: { params: Promise<{ id: strin
       <p className="notice">Dette er ikke en normert evnetest. Resultatet er ikke en IQ-skår eller en vurdering av generell intelligens.</p>
       <div className="actions result-actions"><Link href="/statistics" className="button">Se statistikk</Link><Link href="/" className="button secondary">Tilbake til oversikten</Link></div>
     </section>
+    <AnswerReview score={attempt.score} items={rows.map((row) => ({
+      position: row.position, question: questionSchema.parse(row.question),
+      answer: answerSchema.nullable().parse(row.answer), isCorrect: row.is_correct,
+    }))} />
   </main>;
   return <TestRunner id={id} expiresAt={attempt.expires_at.toISOString()} items={rows.map((row) => ({
     position: row.position, question: publicQuestion(questionSchema.parse(row.question)), answer: row.answer,

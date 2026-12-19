@@ -29,7 +29,7 @@ export async function questionBankStats(sql: ISql) {
   };
 }
 
-export async function selectQuestions(sql: TransactionSql, count: number, userId: string) {
+export async function loadQuestionCandidates(sql: ISql) {
   const candidates = await sql<(QuestionCandidate & { data: unknown })[]>`
     SELECT q.category_name, q.subcategory_name, q.type, q.provisional_level,
     jsonb_strip_nulls(jsonb_build_object(
@@ -49,13 +49,18 @@ export async function selectQuestions(sql: TransactionSql, count: number, userId
       END
     )) AS data FROM (${eligibleQuestions(sql)}) AS q ORDER BY random()
   `;
+  return candidates.map((candidate) => ({ ...candidate, question: questionSchema.parse(candidate.data) }));
+}
+
+export async function selectQuestions(sql: TransactionSql, count: number, userId: string) {
+  const candidates = await loadQuestionCandidates(sql);
   const previous = await sql<{ question: unknown }[]>`
     SELECT q.question FROM attempt_questions q JOIN attempts a ON a.id = q.attempt_id
     WHERE a.user_id = ${userId} AND a.submitted_at IS NOT NULL
     ORDER BY a.started_at, a.id, q.position
   `;
   return selectUnseenQuestions(
-    candidates.map((candidate) => ({ ...candidate, question: questionSchema.parse(candidate.data) })),
+    candidates,
     count,
     previous.map((row) => questionSchema.parse(row.question)),
   ).map(({ question, subcategory_name, provisional_level }) => ({
