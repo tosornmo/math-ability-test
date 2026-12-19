@@ -9,7 +9,7 @@ const sql = db();
 const [command, argument] = process.argv.slice(2);
 try {
   if (command === "migrate") {
-    const migrations = await Promise.all(["001_initial", "002_relational_questions", "003_attempt_statistics", "004_question_charts"].map(async (name) => {
+    const migrations = await Promise.all(["001_initial", "002_relational_questions", "003_attempt_statistics", "004_question_charts", "005_coaching_guidance"].map(async (name) => {
       const schema = await readFile(new URL(`../db/${name}.sql`, import.meta.url), "utf8");
       return { name, schema, checksum: createHash("sha256").update(schema).digest("hex") };
     }));

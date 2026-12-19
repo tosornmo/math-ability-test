@@ -15,6 +15,7 @@
     "db:migrate": "node --env-file=.env.local scripts/manage.ts migrate",
     "questions:import": "node --env-file=.env.local scripts/manage.ts import",
     "questions:complete": "node --env-file=.env.local scripts/complete-bank.ts",
+    "coaching:generate": "node --env-file=.env.local scripts/generate-coaching.ts",
     "invite": "node --env-file=.env.local scripts/manage.ts invite"
   },
   "dependencies": {
@@ -23,6 +24,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "csv-parse": "^6.1.0",
     "next": "16.5.3",
+    "openai": "^7.79.0",
     "postgres": "^4.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
