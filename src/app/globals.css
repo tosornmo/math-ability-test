@@ -73,6 +73,7 @@ progress::-webkit-progress-value { background: var(--green); border-radius: 8px;
 .question-card { padding: 32px 38px; min-height: 400px; min-width: 0; }
 .question-meta { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; }
 .question-meta .eyebrow { margin: 0; }
+.question-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .badge { font-size: 12px; padding: 4px 12px; background: #f1f3eb; border-radius: 20px; }
 .question-card h2 { white-space: pre-wrap; overflow-wrap: anywhere; }
 .answer-fieldset { border: 0; padding: 0; margin: 26px 0 32px; min-width: 0; }

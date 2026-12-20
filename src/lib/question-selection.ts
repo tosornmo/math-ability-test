@@ -7,6 +7,13 @@ export type QuestionCandidate = {
   provisional_level: number | null;
 };
 
+export type LevelPerformance = {
+  category_name: string;
+  level: number;
+  attempted: number;
+  correct: number;
+};
+
 export type QuestionIdentity = {
   id: string;
   prompt: string;
@@ -61,8 +68,70 @@ function targets<K>(
   return result;
 }
 
+function adaptiveLevelTargets(
+  items: readonly QuestionCandidate[],
+  categoryTargets: ReadonlyMap<string, number>,
+  performance: readonly LevelPerformance[],
+) {
+  const performanceByLevel = new Map(
+    performance.map((item) => [JSON.stringify([item.category_name, item.level]), item]),
+  );
+  const result = new Map<string, number>();
+  const categories = new Set(items.map((item) => item.category_name));
+
+  for (const category of categories) {
+    const categoryItems = items.filter((item) => item.category_name === category);
+    const levels = [...new Set(categoryItems.map((item) => item.provisional_level)
+      .filter((level): level is number => level !== null))].sort((a, b) => a - b);
+    if (!levels.length) {
+      for (const [level, count] of targets(categoryItems, categoryTargets.get(category)!, (item) => item.provisional_level)) {
+        result.set(JSON.stringify([category, level]), count);
+      }
+      continue;
+    }
+
+    let masteredThrough = -1;
+    for (let index = 0; index < levels.length; index++) {
+      const observed = performanceByLevel.get(JSON.stringify([category, levels[index]]));
+      if (!observed || observed.attempted < 5 || observed.correct / observed.attempted < 0.8) break;
+      masteredThrough = index;
+    }
+
+    let focusIndex = Math.max(0, masteredThrough);
+    let challengeIndex: number | null = null;
+    if (masteredThrough < 0) {
+      focusIndex = 0;
+    } else if (masteredThrough < levels.length - 1) {
+      const nextIndex = masteredThrough + 1;
+      const observed = performanceByLevel.get(JSON.stringify([category, levels[nextIndex]]));
+      if (observed && observed.attempted >= 5 && observed.correct / observed.attempted < 0.8) {
+        challengeIndex = nextIndex;
+      } else {
+        focusIndex = nextIndex;
+      }
+    }
+
+    const weights = new Map<number, number>();
+    for (let index = 0; index < levels.length; index++) {
+      weights.set(levels[index], index === focusIndex ? 1
+        : index === challengeIndex ? 0.2
+          : masteredThrough >= 0 && index < focusIndex ? 0.05
+            : 0.01);
+    }
+    const quotas = targets(
+      categoryItems,
+      categoryTargets.get(category)!,
+      (item) => item.provisional_level,
+      (level) => level === null ? 0.01 : weights.get(level) ?? 0.01,
+    );
+    for (const [level, count] of quotas) result.set(JSON.stringify([category, level]), count);
+  }
+  return result;
+}
+
 export function balanceQuestions<T extends QuestionCandidate>(
   randomized: readonly T[], requested: number, required: ReadonlySet<T> = new Set(),
+  performance?: readonly LevelPerformance[],
 ): T[] {
   const remaining = [...randomized];
   const count = Math.min(requested, remaining.length);
@@ -75,9 +144,13 @@ export function balanceQuestions<T extends QuestionCandidate>(
   const typeTargets = targets(remaining, count, (item) => item.type,
     (type) => type === "order" && otherTypes ? otherTypes / 4 : 1);
   const levelTargets = targets(remaining, count, (item) => item.provisional_level);
+  const categoryLevelTargets = performance === undefined
+    ? null
+    : adaptiveLevelTargets(remaining, categoryTargets, performance);
   const categories = new Map<string, number>();
   const types = new Map<string, number>();
   const levels = new Map<number | null, number>();
+  const categoryLevels = new Map<string, number>();
   const subcategories = new Map<string, number>();
   const selected: T[] = [];
 
@@ -88,9 +161,12 @@ export function balanceQuestions<T extends QuestionCandidate>(
     for (let i = 0; i < remaining.length; i++) {
       const item = remaining[i];
       if (requiredLeft && !required.has(item)) continue;
+      const categoryLevelKey = JSON.stringify([item.category_name, item.provisional_level]);
       const excess = Math.max(0, (categories.get(item.category_name) ?? 0) + 1 - categoryTargets.get(item.category_name)!) +
         Math.max(0, (types.get(item.type) ?? 0) + 1 - typeTargets.get(item.type)!) +
-        Math.max(0, (levels.get(item.provisional_level) ?? 0) + 1 - levelTargets.get(item.provisional_level)!);
+        (categoryLevelTargets
+          ? Math.max(0, (categoryLevels.get(categoryLevelKey) ?? 0) + 1 - categoryLevelTargets.get(categoryLevelKey)!)
+          : Math.max(0, (levels.get(item.provisional_level) ?? 0) + 1 - levelTargets.get(item.provisional_level)!));
       const subcategoryKey = JSON.stringify([item.category_name, item.subcategory_name]);
       const subcategoryCount = subcategories.get(subcategoryKey) ?? 0;
       if (excess < bestExcess || (excess === bestExcess && subcategoryCount < bestSubcategoryCount)) {
@@ -105,6 +181,8 @@ export function balanceQuestions<T extends QuestionCandidate>(
     categories.set(item.category_name, (categories.get(item.category_name) ?? 0) + 1);
     types.set(item.type, (types.get(item.type) ?? 0) + 1);
     levels.set(item.provisional_level, (levels.get(item.provisional_level) ?? 0) + 1);
+    const categoryLevelKey = JSON.stringify([item.category_name, item.provisional_level]);
+    categoryLevels.set(categoryLevelKey, (categoryLevels.get(categoryLevelKey) ?? 0) + 1);
     const subcategoryKey = JSON.stringify([item.category_name, item.subcategory_name]);
     subcategories.set(subcategoryKey, (subcategories.get(subcategoryKey) ?? 0) + 1);
   }
@@ -112,7 +190,9 @@ export function balanceQuestions<T extends QuestionCandidate>(
   const matchesTargets = () =>
     [...categoryTargets].every(([key, target]) => (categories.get(key) ?? 0) === target) &&
     [...typeTargets].every(([key, target]) => (types.get(key) ?? 0) === target) &&
-    [...levelTargets].every(([key, target]) => (levels.get(key) ?? 0) === target);
+    (categoryLevelTargets
+      ? [...categoryLevelTargets].every(([key, target]) => (categoryLevels.get(key) ?? 0) === target)
+      : [...levelTargets].every(([key, target]) => (levels.get(key) ?? 0) === target));
   const delta = <K>(counts: Map<K, number>, oldKey: K, newKey: K, quotas?: Map<K, number>) =>
     oldKey === newKey ? 0 : 2 * (
       (counts.get(newKey) ?? 0) - (quotas?.get(newKey) ?? 0) -
@@ -142,9 +222,13 @@ export function balanceQuestions<T extends QuestionCandidate>(
       const old = selected[i];
       for (const j of remainingGroups) {
         const next = remaining[j];
+        const levelChange = categoryLevelTargets
+          ? delta(categoryLevels, JSON.stringify([old.category_name, old.provisional_level]),
+            JSON.stringify([next.category_name, next.provisional_level]), categoryLevelTargets)
+          : delta(levels, old.provisional_level, next.provisional_level);
         const change = delta(categories, old.category_name, next.category_name) +
           delta(types, old.type, next.type, typeTargets.has("order") ? typeTargets : undefined) +
-          delta(levels, old.provisional_level, next.provisional_level);
+          levelChange;
         if (change < bestDelta) {
           bestDelta = change;
           selectedIndex = i;
@@ -158,6 +242,10 @@ export function balanceQuestions<T extends QuestionCandidate>(
     move(categories, old.category_name, next.category_name);
     move(types, old.type, next.type);
     move(levels, old.provisional_level, next.provisional_level);
+    if (categoryLevelTargets) {
+      move(categoryLevels, JSON.stringify([old.category_name, old.provisional_level]),
+        JSON.stringify([next.category_name, next.provisional_level]));
+    }
     selected[selectedIndex] = next;
     remaining[remainingIndex] = old;
   }
@@ -166,6 +254,7 @@ export function balanceQuestions<T extends QuestionCandidate>(
 
 export function selectUnseenQuestions<T extends QuestionCandidate & { question: QuestionIdentity }>(
   randomized: readonly T[], requested: number, previous: readonly QuestionIdentity[],
+  performance: readonly LevelPerformance[] = [],
 ): T[] {
   const unique = new Map<string, T>();
   const byId = new Map<string, string>();
@@ -187,7 +276,7 @@ export function selectUnseenQuestions<T extends QuestionCandidate & { question: 
   const candidates = [...unique.values()];
   const unseen = candidates.filter((candidate) => !seen.has(questionFingerprint(candidate.question)));
   if (unseen.length >= Math.min(requested, candidates.length)) {
-    return balanceQuestions(unseen, requested);
+    return balanceQuestions(unseen, requested, new Set(), performance);
   }
-  return balanceQuestions(candidates, requested, new Set(unseen));
+  return balanceQuestions(candidates, requested, new Set(unseen), performance);
 }

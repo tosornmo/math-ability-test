@@ -28,6 +28,7 @@ export default async function Home() {
     <section className="card start-card">
       <div><span className="eyebrow">MATEMATISK FERDIGHETSTEST</span><h2>Klar når du er</h2>
         <p className="muted">Svarene lagres underveis. Du får resultatet etter innlevering.</p>
+        <p className="muted">Prøvene tilpasses over tid: Vi starter med enklere oppgaver i hvert tema og gir flere utfordringer når du viser mestring.</p>
         <div className="facts"><span><strong>{Math.min(count, bank.count)}</strong> oppgaver</span><span><strong>{minutes}</strong> minutter</span><span><strong>{bank.types}</strong> oppgavetyper tilgjengelig</span></div>
         {bank.count > 0 && bank.count < count && <p className="notice">Oppgavebanken er i oppstartsfasen. Prøven bruker de {bank.count} tilgjengelige oppgavene.</p>}
         {!bank.count && <p role="status" className="notice">Ingen oppgaver er publisert ennå. Prøveansvarlig må importere oppgavebanken før du kan starte.</p>}

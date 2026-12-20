@@ -96,6 +96,58 @@ describe("balanced question selection", () => {
   });
 });
 
+describe("adaptive question difficulty", () => {
+  const bank = ["Tall", "Algebra"].flatMap((category) =>
+    [1, 2, 3].flatMap((level) =>
+      Array.from({ length: 20 }, (_, i) => ({
+        id: `${category}-${level}-${i}`,
+        category_name: category,
+        subcategory_name: null,
+        type: "text",
+        provisional_level: level,
+        question: { id: `${category}-${level}-${i}`, prompt: `Oppgave ${category} ${level} ${i}`, type: "text" },
+      })),
+    ),
+  );
+
+  it("starts each category at its easiest level and advances only after five answers show mastery", () => {
+    const starter = selectUnseenQuestions(bank, 20, []);
+    expect(starter.every((item) => item.provisional_level === 1)).toBe(true);
+
+    const tooLittleEvidence = selectUnseenQuestions(bank, 20, [], [
+      { category_name: "Tall", level: 1, attempted: 4, correct: 4 },
+    ]);
+    expect(tooLittleEvidence.filter((item) => item.category_name === "Tall")
+      .every((item) => item.provisional_level === 1)).toBe(true);
+
+    const mastered = selectUnseenQuestions(bank, 20, [], [
+      { category_name: "Tall", level: 1, attempted: 5, correct: 4 },
+    ]);
+    expect(mastered.filter((item) => item.category_name === "Tall")
+      .every((item) => item.provisional_level === 2)).toBe(true);
+    expect(mastered.filter((item) => item.category_name === "Algebra")
+      .every((item) => item.provisional_level === 1)).toBe(true);
+
+    const advanced = selectUnseenQuestions(bank, 20, [], [
+      { category_name: "Tall", level: 1, attempted: 5, correct: 5 },
+      { category_name: "Tall", level: 2, attempted: 5, correct: 4 },
+    ]);
+    expect(advanced.filter((item) => item.category_name === "Tall")
+      .every((item) => item.provisional_level === 3)).toBe(true);
+  });
+
+  it("returns to the last mastered level when the next level is not yet mastered", () => {
+    const selected = selectUnseenQuestions(bank, 20, [], [
+      { category_name: "Tall", level: 1, attempted: 5, correct: 5 },
+      { category_name: "Tall", level: 2, attempted: 10, correct: 6 },
+    ]);
+    const tall = selected.filter((item) => item.category_name === "Tall");
+    expect(tall.filter((item) => item.provisional_level === 1).length).toBeGreaterThanOrEqual(7);
+    expect(tall.filter((item) => item.provisional_level === 2).length).toBeGreaterThanOrEqual(1);
+    expect(tall.every((item) => item.provisional_level !== 3)).toBe(true);
+  });
+});
+
 describe("repeated questions", () => {
   const candidate = (id: string, prompt: string, type = "text", options?: { label: string }[]) => ({
     category_name: "Tall", subcategory_name: null, provisional_level: 1, type,

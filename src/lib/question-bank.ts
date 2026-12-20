@@ -1,6 +1,8 @@
 import type { ISql, TransactionSql } from "postgres";
 import { questionSchema } from "./questions.ts";
-import { questionFingerprint, selectUnseenQuestions, type QuestionCandidate, type QuestionIdentity } from "./question-selection.ts";
+import {
+  questionFingerprint, selectUnseenQuestions, type LevelPerformance, type QuestionCandidate, type QuestionIdentity,
+} from "./question-selection.ts";
 
 const demoIds = ["demo-text", "demo-multiple", "demo-order", "demo-single"];
 
@@ -59,10 +61,27 @@ export async function selectQuestions(sql: TransactionSql, count: number, userId
     WHERE a.user_id = ${userId} AND a.submitted_at IS NOT NULL
     ORDER BY a.started_at, a.id, q.position
   `;
+  const performance = await sql<LevelPerformance[]>`
+    SELECT category_name, level, count(*)::int AS attempted,
+      (count(*) FILTER (WHERE is_correct))::int AS correct
+    FROM (
+      SELECT q.question->>'category' AS category_name, q.provisional_level AS level, q.is_correct,
+        row_number() OVER (
+          PARTITION BY q.question->>'category', q.provisional_level
+          ORDER BY a.submitted_at DESC, a.id DESC, q.position DESC
+        ) AS recency
+      FROM attempt_questions q JOIN attempts a ON a.id = q.attempt_id
+      WHERE a.user_id = ${userId} AND a.submitted_at IS NOT NULL
+        AND q.provisional_level IS NOT NULL AND q.is_correct IS NOT NULL
+    ) recent
+    WHERE recency <= 10
+    GROUP BY category_name, level
+  `;
   return selectUnseenQuestions(
     candidates,
     count,
     previous.map((row) => questionSchema.parse(row.question)),
+    performance,
   ).map(({ question, subcategory_name, provisional_level }) => ({
     data: question, subcategory_name, provisional_level,
   }));

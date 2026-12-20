@@ -48,6 +48,7 @@ export default async function TestPage({ params }: { params: Promise<{ id: strin
     }))} />
   </main>;
   return <TestRunner id={id} expiresAt={attempt.expires_at.toISOString()} items={rows.map((row) => ({
-    position: row.position, question: publicQuestion(questionSchema.parse(row.question)), answer: row.answer,
+    position: row.position, question: publicQuestion(questionSchema.parse(row.question)),
+    answer: row.answer, level: row.provisional_level,
   }))} />;
 }

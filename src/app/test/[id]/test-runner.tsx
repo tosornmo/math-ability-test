@@ -8,7 +8,7 @@ import { saveAnswer, submitTest } from "../actions";
 import { SortAnswer } from "./sort-answer";
 import { QuestionChart } from "./question-chart";
 
-type Item = { position: number; question: PublicQuestion; answer: Answer | null };
+type Item = { position: number; question: PublicQuestion; answer: Answer | null; level: number | null };
 const labels = { text: "Skriv svaret", multiple: "Velg alle riktige", single: "Velg ett alternativ", order: "Sorter alternativene" };
 
 export function TestRunner({ id, expiresAt, items }: { id: string; expiresAt: string; items: Item[] }) {
@@ -114,7 +114,11 @@ export function TestRunner({ id, expiresAt, items }: { id: string; expiresAt: st
         aria-label={`Oppgave ${i + 1}`} aria-current={index === i ? "step" : undefined} onClick={() => setIndex(i)}>{i + 1}</button>)}</div>
       <p className="muted small">Du kan gå tilbake og endre svarene før du leverer.</p></aside>
       <section className="card question-card">
-        <div className="question-meta"><span className="eyebrow">OPPGAVE {index + 1} / {items.length}</span><span className="badge">{question.category}</span></div>
+        <div className="question-meta"><span className="eyebrow">OPPGAVE {index + 1} / {items.length}</span>
+          <div className="question-badges"><span className="badge">{question.category}</span>
+            <span className="badge">{item.level === null ? "Nivå ikke oppgitt" : `Nivå ${item.level}`}</span>
+          </div>
+        </div>
         <h2>{question.prompt}</h2><p className="muted">{labels[question.type]}</p>
         {question.chart && <QuestionChart chart={question.chart} />}
         <fieldset disabled={disabled} className="answer-fieldset"><legend className="sr-only">{question.prompt}</legend>
